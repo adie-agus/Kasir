@@ -1962,7 +1962,6 @@
         state.lastReceipt = orderRecord;
         saveLastReceipt();
 
-        clearKasirFormForNextOrder();
         updateHeaderQueueInfo();
         openReceiptModal(orderRecord);
         showToast(`Transaksi berhasil! Nomor antrian ${queueCode}`, 'success');
@@ -1995,6 +1994,7 @@
         state.lastPrintError = '';
         const banner = document.getElementById('printFailureBanner');
         if (banner) banner.classList.add('hidden');
+        clearKasirFormForNextOrder();
       }
 
       function setPrintFailureBanner(reasonMessage) {
