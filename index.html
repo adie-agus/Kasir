@@ -342,38 +342,6 @@
               Bayar &amp; Buat Nomor Antrian
             </button>
           </div>
-
-          <!-- Pratinjau Struk Antrian Terakhir -->
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <h3 class="text-sm font-extrabold text-slate-900">Struk Antrian Terakhir</h3>
-                <p id="previewPrinterStatusLabel" class="text-[11px] text-slate-500">Status printer belum diperiksa</p>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <button
-                  id="btnCopyReceiptQuick"
-                  type="button"
-                  disabled
-                  class="px-2.5 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-50 disabled:opacity-40 text-xs font-bold text-slate-700 transition cursor-pointer"
-                >
-                  Salin
-                </button>
-                <button
-                  id="btnPrintReceipt"
-                  type="button"
-                  disabled
-                  class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-bold transition cursor-pointer"
-                >
-                  Print Struk
-                </button>
-              </div>
-            </div>
-
-            <div id="receiptContent" class="receipt-paper rounded-xl border border-dashed border-slate-400 p-3.5 text-xs text-slate-900">
-              <p class="text-center text-slate-500 py-6">Belum ada transaksi tercetak hari ini.</p>
-            </div>
-          </div>
         </div>
       </div>
     </section>
@@ -1996,7 +1964,6 @@
 
         clearKasirFormForNextOrder();
         updateHeaderQueueInfo();
-        renderReceiptPreview(orderRecord);
         openReceiptModal(orderRecord);
         showToast(`Transaksi berhasil! Nomor antrian ${queueCode}`, 'success');
       }
@@ -3235,7 +3202,6 @@
           };
           saveStore();
           updateHeaderQueueInfo();
-          renderReceiptPreview(state.lastReceipt);
           showToast('Profil warung berhasil diperbarui.', 'success');
         });
 
@@ -3359,7 +3325,6 @@
         renderCategoryFilterBar();
         renderPosMenuGrid();
         renderCart();
-        renderReceiptPreview(state.lastReceipt);
         renderManageMenuList();
         renderHistoryAndSummary();
         syncSettingsForm();
