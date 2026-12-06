@@ -1985,7 +1985,7 @@
         modal.classList.add('flex');
       }
 
-      function closeReceiptModal() {
+      function closeReceiptModal(shouldClearForm = false) {
         const modal = document.getElementById('receiptModal');
         if (!modal) return;
         modal.classList.add('hidden');
@@ -1994,7 +1994,9 @@
         state.lastPrintError = '';
         const banner = document.getElementById('printFailureBanner');
         if (banner) banner.classList.add('hidden');
-        clearKasirFormForNextOrder();
+        if (shouldClearForm) {
+          clearKasirFormForNextOrder();
+        }
       }
 
       function setPrintFailureBanner(reasonMessage) {
@@ -3001,8 +3003,9 @@
           copyTextToClipboard(buildPlainReceiptText(state.lastReceipt));
         });
 
-        on('btnCloseReceiptModal', 'click', closeReceiptModal);
-        on('btnModalDoneReceipt', 'click', closeReceiptModal);
+        // Tombol silang (X) hanya menutup modal tanpa menghapus form kasir; tombol Selesai baru membersihkan form
+        on('btnCloseReceiptModal', 'click', () => closeReceiptModal(false));
+        on('btnModalDoneReceipt', 'click', () => closeReceiptModal(true));
         on('btnModalSelectBtDevice', 'click', async () => {
           await connectBluetoothPrinter();
         });
