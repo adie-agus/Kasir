@@ -906,6 +906,13 @@
         >
           Selesai
         </button>
+        <button
+          id="btnCancelAndReopenOrder"
+          type="button"
+          class="w-full py-2 px-3 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 text-[11px] font-bold transition cursor-pointer"
+        >
+          Batalkan &amp; Edit Ulang Pesanan Ini
+        </button>
 
         <details class="pt-1">
           <summary class="text-[11px] font-bold text-slate-500 hover:text-slate-700 cursor-pointer select-none text-center">
@@ -1045,6 +1052,7 @@
         },
         lastPrintError: '',
         cart: [],
+        pendingDraftOrder: null,
         pendingConfirmCallback: null
       };
 
@@ -1962,9 +1970,100 @@
         state.lastReceipt = orderRecord;
         saveLastReceipt();
 
+        // Simpan snapshot pesanan aktif agar jika kasir batal/tutup modal sebelum Selesai, antrian bisa di-rollback tanpa menumpuk
+        state.pendingDraftOrder = {
+          orderId: orderRecord.id,
+          queueNumber: nextQueueNumber,
+          orderType: state.orderType,
+          customerName,
+          customerPhone,
+          paidAmount: paid,
+          items: state.cart.map((item) => ({
+            menuId: item.menuId,
+            name: item.name,
+            unitPrice: item.unitPrice,
+            qty: item.qty,
+            note: item.note || ''
+          }))
+        };
+
         updateHeaderQueueInfo();
         openReceiptModal(orderRecord);
         showToast(`Transaksi berhasil! Nomor antrian ${queueCode}`, 'success');
+      }
+
+      // Membatalkan transaksi yang baru dibuat dari modal & mengembalikan nomor antrian serta isian form kasir
+      function cancelPendingOrderAndRestoreForm() {
+        const draft = state.pendingDraftOrder;
+        if (!draft) {
+          closeReceiptModal(false);
+          return;
+        }
+
+        // Hapus transaksi terkait dari daftar riwayat
+        state.orders = state.orders.filter((o) => String(o.id) !== String(draft.orderId));
+        saveOrders();
+
+        // Kembalikan nomor antrian jika ini memang nomor antrian terakhir hari ini
+        ensureDailyQueueSync();
+        if (Number(state.queue.lastNumber) === Number(draft.queueNumber)) {
+          state.queue.lastNumber = Math.max(0, Number(draft.queueNumber) - 1);
+          saveQueue();
+        }
+
+        // Perbarui lastReceipt ke transaksi valid sebelumnya jika ada
+        state.lastReceipt = state.orders.length ? state.orders[0] : null;
+        if (state.lastReceipt) {
+          saveLastReceipt();
+        } else {
+          try {
+            localStorage.removeItem(STORAGE_KEYS.LAST_RECEIPT);
+          } catch (_) {}
+        }
+
+        // Pulihkan seluruh isian form kasir untuk dilengkapi / diedit ulang
+        state.cart = (draft.items || []).map((it) => ({
+          menuId: it.menuId,
+          name: it.name,
+          unitPrice: it.unitPrice,
+          qty: it.qty,
+          note: it.note || ''
+        }));
+        setOrderType(draft.orderType || 'Dine-in');
+
+        const custNameEl = document.getElementById('customerNameInput');
+        if (custNameEl) custNameEl.value = draft.customerName || '';
+
+        const custWaEl = document.getElementById('customerWaInput');
+        if (custWaEl) custWaEl.value = draft.customerPhone || '';
+
+        const paidEl = document.getElementById('paidAmountInput');
+        if (paidEl) paidEl.value = draft.paidAmount ? String(draft.paidAmount) : '';
+
+        state.pendingDraftOrder = null;
+
+        updateHeaderQueueInfo();
+        renderHistoryAndSummary();
+
+        const modal = document.getElementById('receiptModal');
+        if (modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+        state.activeModalReceipt = null;
+        state.lastPrintError = '';
+        const banner = document.getElementById('printFailureBanner');
+        if (banner) banner.classList.add('hidden');
+
+        if (state.activeTab !== 'tab-kasir') {
+          switchTab('tab-kasir');
+        } else {
+          renderCategoryFilterBar();
+          renderPosMenuGrid();
+          renderCart();
+        }
+
+        showToast('Antrian dibatalkan & data pesanan dikembalikan ke form kasir.', 'info');
       }
 
       // Modal struk, WhatsApp & cetak
@@ -1995,6 +2094,7 @@
         const banner = document.getElementById('printFailureBanner');
         if (banner) banner.classList.add('hidden');
         if (shouldClearForm) {
+          state.pendingDraftOrder = null;
           clearKasirFormForNextOrder();
         }
       }
@@ -2997,14 +3097,15 @@
             : '';
           openReceiptModal(state.lastReceipt, failureMsg);
         });
-
-        on('btnCopyReceiptQuick', 'click', () => {
-          if (!state.lastReceipt) return;
-          copyTextToClipboard(buildPlainReceiptText(state.lastReceipt));
+        // Tombol silang (X) & tombol Batalkan mengembalikan antrian + form; tombol Selesai mengunci transaksi & membersihkan form
+        on('btnCloseReceiptModal', 'click', () => {
+          if (state.pendingDraftOrder) {
+            cancelPendingOrderAndRestoreForm();
+          } else {
+            closeReceiptModal(false);
+          }
         });
-
-        // Tombol silang (X) hanya menutup modal tanpa menghapus form kasir; tombol Selesai baru membersihkan form
-        on('btnCloseReceiptModal', 'click', () => closeReceiptModal(false));
+        on('btnCancelAndReopenOrder', 'click', cancelPendingOrderAndRestoreForm);
         on('btnModalDoneReceipt', 'click', () => closeReceiptModal(true));
         on('btnModalSelectBtDevice', 'click', async () => {
           await connectBluetoothPrinter();
