@@ -436,18 +436,41 @@
 
     <!-- ==================== TAB 3: RIWAYAT & REKAP ==================== -->
     <section id="tab-riwayat" class="tab-panel hidden space-y-4">
-      <!-- Kartu Ringkasan Hari Ini -->
+      <!-- Filter Tanggal Report Harian -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Report Penjualan Harian</h2>
+          <p id="reportDateSubtitle" class="text-xs text-slate-500">Pilih tanggal untuk melihat omzet dan rincian transaksi</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <label for="reportDateInput" class="text-xs font-bold text-slate-700">Tanggal:</label>
+          <input
+            id="reportDateInput"
+            type="date"
+            class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+          <button
+            id="btnReportToday"
+            type="button"
+            class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 transition cursor-pointer"
+          >
+            Hari Ini
+          </button>
+        </div>
+      </div>
+
+      <!-- Kartu Ringkasan Tanggal Terpilih -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4">
-          <p class="text-xs font-bold text-slate-500">Omzet Hari Ini</p>
+          <p id="summaryOmzetLabel" class="text-xs font-bold text-slate-500">Omzet Tanggal Terpilih</p>
           <p id="summaryTodayOmzet" class="text-xl sm:text-2xl font-black text-emerald-600 mt-1">Rp 0</p>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4">
-          <p class="text-xs font-bold text-slate-500">Total Pesanan Hari Ini</p>
+          <p id="summaryOrdersLabel" class="text-xs font-bold text-slate-500">Total Pesanan Tanggal Terpilih</p>
           <p id="summaryTodayOrders" class="text-xl sm:text-2xl font-black text-slate-900 mt-1">0</p>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4">
-          <p class="text-xs font-bold text-slate-500">Nomor Antrian Terakhir</p>
+          <p id="summaryQueueLabel" class="text-xs font-bold text-slate-500">Nomor Antrian Terakhir</p>
           <p id="summaryLastQueue" class="text-xl sm:text-2xl font-black text-blue-600 mt-1">#000</p>
         </div>
       </div>
@@ -456,7 +479,7 @@
       <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-3.5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Riwayat Antrian &amp; Transaksi</h2>
+            <h2 id="historyListTitle" class="text-base sm:text-lg font-extrabold text-slate-900">Riwayat Antrian &amp; Transaksi</h2>
             <p class="text-xs text-slate-500">Tap "Selesai" saat pesanan diserahkan atau cetak ulang struk kapan saja</p>
           </div>
           <div class="flex items-center gap-2">
@@ -465,7 +488,7 @@
               type="button"
               class="px-3 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700 transition cursor-pointer"
             >
-              Salin Rekap Hari Ini
+              Salin Rekap Tanggal Ini
             </button>
           </div>
         </div>
@@ -1031,6 +1054,7 @@
         selectedCategory: 'Semua',
         searchQuery: '',
         manageSearchQuery: '',
+        reportDate: '',
         orderType: 'Dine-in',
         store: null,
         menus: [],
@@ -1067,6 +1091,11 @@
         const m = String(now.getMonth() + 1).padStart(2, '0');
         const d = String(now.getDate()).padStart(2, '0');
         return `${y}-${m}-${d}`;
+      }
+
+      function getSelectedReportDateKey() {
+        const today = getTodayDateKey();
+        return state.reportDate || today;
       }
 
       function getCurrentTimeString() {
@@ -1255,6 +1284,7 @@
 
       function loadAllState() {
         const today = getTodayDateKey();
+        state.reportDate = today;
 
         try {
           const rawStore = JSON.parse(localStorage.getItem(STORAGE_KEYS.STORE));
@@ -1894,6 +1924,8 @@
         const previewEl = document.getElementById('receiptContent');
         const btnPrint = document.getElementById('btnPrintReceipt');
         const btnCopy = document.getElementById('btnCopyReceiptQuick');
+
+        if (!previewEl || !btnPrint || !btnCopy) return;
 
         if (!target) {
           previewEl.innerHTML = '<p class="text-center text-slate-500 py-6">Belum ada transaksi tercetak hari ini.</p>';
@@ -2740,29 +2772,69 @@
         }
       }
 
-      // Riwayat & rekap harian
+      // Riwayat & report penjualan harian berdasarkan tanggal terpilih
       function renderHistoryAndSummary() {
         ensureDailyQueueSync();
         const today = getTodayDateKey();
-        const todayOrders = state.orders.filter((o) => o.date === today);
-        const todayOmzet = todayOrders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+        const selectedDate = getSelectedReportDateKey();
 
-        document.getElementById('summaryTodayOmzet').textContent = formatRupiah(todayOmzet);
-        document.getElementById('summaryTodayOrders').textContent = String(todayOrders.length);
-        document.getElementById('summaryLastQueue').textContent = `#${String(state.queue.lastNumber || 0).padStart(3, '0')}`;
+        const dateInput = document.getElementById('reportDateInput');
+        if (dateInput && dateInput.value !== selectedDate) {
+          dateInput.value = selectedDate;
+        }
+
+        const isToday = selectedDate === today;
+        const subtitleEl = document.getElementById('reportDateSubtitle');
+        if (subtitleEl) {
+          subtitleEl.textContent = isToday
+            ? `Menampilkan report penjualan hari ini (${selectedDate})`
+            : `Menampilkan report penjualan tanggal ${selectedDate}`;
+        }
+
+        const omzetLabelEl = document.getElementById('summaryOmzetLabel');
+        if (omzetLabelEl) omzetLabelEl.textContent = isToday ? 'Omzet Hari Ini' : `Omzet (${selectedDate})`;
+
+        const ordersLabelEl = document.getElementById('summaryOrdersLabel');
+        if (ordersLabelEl) ordersLabelEl.textContent = isToday ? 'Total Pesanan Hari Ini' : `Total Pesanan (${selectedDate})`;
+
+        const historyTitleEl = document.getElementById('historyListTitle');
+        if (historyTitleEl) {
+          historyTitleEl.textContent = isToday
+            ? 'Riwayat Antrian & Transaksi Hari Ini'
+            : `Riwayat Antrian & Transaksi (${selectedDate})`;
+        }
+
+        const copyBtnEl = document.getElementById('btnCopyDailySummary');
+        if (copyBtnEl) {
+          copyBtnEl.textContent = isToday ? 'Salin Rekap Hari Ini' : `Salin Rekap (${selectedDate})`;
+        }
+
+        const filteredOrders = state.orders.filter((o) => o.date === selectedDate);
+        const totalOmzet = filteredOrders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+        const maxQueueOnDate = filteredOrders.reduce(
+          (maxVal, o) => Math.max(maxVal, Number(o.queueNumber || 0)),
+          0
+        );
+        const displayedQueueNum = isToday
+          ? Math.max(Number(state.queue.lastNumber || 0), maxQueueOnDate)
+          : maxQueueOnDate;
+
+        document.getElementById('summaryTodayOmzet').textContent = formatRupiah(totalOmzet);
+        document.getElementById('summaryTodayOrders').textContent = String(filteredOrders.length);
+        document.getElementById('summaryLastQueue').textContent = `#${String(displayedQueueNum).padStart(3, '0')}`;
 
         const listEl = document.getElementById('orderHistoryList');
-        if (!state.orders.length) {
+        if (!filteredOrders.length) {
           listEl.innerHTML = `
             <p class="text-xs sm:text-sm text-slate-500 text-center py-8 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-              Belum ada riwayat transaksi. Mulai buat antrian di tab <strong>Kasir</strong>.
+              Belum ada transaksi pada tanggal <strong>${escapeHtml(selectedDate)}</strong>.
             </p>
           `;
           return;
         }
 
-        listEl.innerHTML = state.orders
-          .slice(0, 50)
+        listEl.innerHTML = filteredOrders
+          .slice(0, 100)
           .map((ord) => {
             const isDone = ord.status === 'Selesai';
             const itemsSummary = (ord.items || [])
@@ -2987,6 +3059,7 @@
             state.cart = [];
             state.lastReceipt = null;
             state.queue = { date: getTodayDateKey(), lastNumber: 0 };
+            state.reportDate = getTodayDateKey();
             updateHeaderQueueInfo();
             renderCategoryFilterBar();
             renderPosMenuGrid();
@@ -3241,6 +3314,16 @@
           }
         });
 
+        on('reportDateInput', 'change', (e) => {
+          state.reportDate = e.target.value || getTodayDateKey();
+          renderHistoryAndSummary();
+        });
+
+        on('btnReportToday', 'click', () => {
+          state.reportDate = getTodayDateKey();
+          renderHistoryAndSummary();
+        });
+
         on('orderHistoryList', 'click', (e) => {
           const reopenBtn = e.target.closest('.history-receipt-btn');
           if (reopenBtn) {
@@ -3272,15 +3355,16 @@
         });
 
         on('btnCopyDailySummary', 'click', () => {
-          const today = getTodayDateKey();
-          const todayOrders = state.orders.filter((o) => o.date === today);
-          const omzet = todayOrders.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+          const selectedDate = getSelectedReportDateKey();
+          const dayOrders = state.orders.filter((o) => o.date === selectedDate);
+          const omzet = dayOrders.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+          const maxQueue = dayOrders.reduce((m, o) => Math.max(m, Number(o.queueNumber || 0)), 0);
           const store = getActiveStoreSnapshot();
           const summary = [
             `REKAP HARIAN - ${store.storeName.toUpperCase()}`,
-            `Tanggal: ${today}`,
-            `Total Pesanan: ${todayOrders.length}`,
-            `Antrian Terakhir: #${String(state.queue.lastNumber || 0).padStart(3, '0')}`,
+            `Tanggal: ${selectedDate}`,
+            `Total Pesanan: ${dayOrders.length}`,
+            `Antrian Terakhir: #${String(maxQueue).padStart(3, '0')}`,
             `Total Omzet: ${formatRupiah(omzet)}`
           ].join('\n');
           copyTextToClipboard(summary);
