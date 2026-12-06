@@ -1750,6 +1750,37 @@
           return ' '.repeat(leftPad) + s;
         };
 
+        // Memecah teks panjang ke beberapa baris agar pas dalam lebar W karakter tanpa memanjang
+        const wrapMonoLines = (text, maxLen = W) => {
+          const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+          if (!words.length) return [];
+          const wrapped = [];
+          let current = '';
+
+          words.forEach((word) => {
+            if (word.length > maxLen) {
+              if (current) {
+                wrapped.push(current);
+                current = '';
+              }
+              for (let i = 0; i < word.length; i += maxLen) {
+                wrapped.push(word.slice(i, i + maxLen));
+              }
+              return;
+            }
+            const next = current ? `${current} ${word}` : word;
+            if (next.length <= maxLen) {
+              current = next;
+            } else {
+              wrapped.push(current);
+              current = word;
+            }
+          });
+
+          if (current) wrapped.push(current);
+          return wrapped;
+        };
+
         const lines = [
           '```',
           eqLine,
@@ -1780,7 +1811,9 @@
         lines.push(alignLeftRight('Bayar', formatRupiah(order.paidAmount)));
         lines.push(alignLeftRight('Kembali', formatRupiah(order.changeAmount)));
         lines.push(eqLine);
-        lines.push(store.receiptFooter);
+        wrapMonoLines(store.receiptFooter, W).forEach((footerLine) => {
+          lines.push(centerText(footerLine));
+        });
         lines.push('```');
         return lines.join('\n');
       }
