@@ -128,6 +128,13 @@
 
       <div class="flex items-center gap-2">
         <button
+          id="btnCheckAppUpdate"
+          type="button"
+          class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-bold transition cursor-pointer"
+        >
+          Update App
+        </button>
+        <button
           id="btnHeaderBtQuick"
           type="button"
           class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer"
@@ -2801,6 +2808,18 @@
         }
       }
 
+      // Memuat ulang halaman dengan cache-busting agar user gaptek langsung dapat versi terbaru
+      function forceReloadLatestVersion() {
+        try {
+          showToast('Memuat versi aplikasi terbaru...', 'info');
+          const url = new URL(window.location.href);
+          url.searchParams.set('_v', String(Date.now()));
+          window.location.replace(url.toString());
+        } catch (_) {
+          window.location.reload();
+        }
+      }
+
       // Backup & restore JSON
       function exportBackupJson() {
         const payload = {
@@ -2921,6 +2940,7 @@
           });
         });
 
+        on('btnCheckAppUpdate', 'click', forceReloadLatestVersion);
         on('btnQuickResetQueue', 'click', requestResetQueue);
         on('btnHeaderBtQuick', 'click', async () => {
           await connectBluetoothPrinter();
