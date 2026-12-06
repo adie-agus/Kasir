@@ -1706,6 +1706,35 @@
         });
       }
 
+      // Membersihkan form kasir dan mengembalikan ke tampilan awal siap pesanan berikutnya
+      function clearKasirFormForNextOrder() {
+        state.cart = [];
+        state.searchQuery = '';
+        state.selectedCategory = 'Semua';
+
+        const searchEl = document.getElementById('searchMenuInput');
+        if (searchEl) searchEl.value = '';
+
+        const custNameEl = document.getElementById('customerNameInput');
+        if (custNameEl) custNameEl.value = '';
+
+        const custWaEl = document.getElementById('customerWaInput');
+        if (custWaEl) custWaEl.value = '';
+
+        const paidEl = document.getElementById('paidAmountInput');
+        if (paidEl) paidEl.value = '';
+
+        setOrderType('Dine-in');
+
+        if (state.activeTab !== 'tab-kasir') {
+          switchTab('tab-kasir');
+        } else {
+          renderCategoryFilterBar();
+          renderPosMenuGrid();
+          renderCart();
+        }
+      }
+
       // Format struk & teks WhatsApp
       function formatOrderTypeLabel(orderType) {
         return orderType === 'Takeaway' ? 'BUNGKUS / TAKEAWAY' : 'MAKAN DI TEMPAT (DINE-IN)';
@@ -1958,14 +1987,8 @@
         state.lastReceipt = orderRecord;
         saveLastReceipt();
 
-        state.cart = [];
-        document.getElementById('customerNameInput').value = '';
-        document.getElementById('customerWaInput').value = '';
-        paidInput.value = '';
-        setOrderType('Dine-in');
-
+        clearKasirFormForNextOrder();
         updateHeaderQueueInfo();
-        renderCart();
         renderReceiptPreview(orderRecord);
         openReceiptModal(orderRecord);
         showToast(`Transaksi berhasil! Nomor antrian ${queueCode}`, 'success');
